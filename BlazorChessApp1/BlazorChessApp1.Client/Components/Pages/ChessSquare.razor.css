@@ -1,0 +1,13 @@
+.square {
+    width: 80px;
+    height: 80px;
+    border: 1px solid #333;
+}
+
+.square.dark {
+    background-color: #769656;
+}
+
+.square.light {
+    background-color: #eeeed2;
+}

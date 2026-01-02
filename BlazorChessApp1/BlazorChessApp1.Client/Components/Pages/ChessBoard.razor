@@ -1,0 +1,272 @@
+﻿@page "/chessboard"
+@rendermode InteractiveWebAssembly
+
+<h3>ChessBoard</h3>
+
+<div class="board">
+    @for (int row = 0; row < 8; row++)
+    {
+        @for (int col = 0; col < 8; col++)
+        {
+            bool isDark = (row + col) % 2 != 0;
+            var x = row;
+            var y = col;
+            board.TryGetValue((x, y), out var piece);
+            var isSelected = selectedPiece != null && selectedPosition == (x, y);
+            <ChessSquare OnClickCallback="@(e => GetPiece(e, x, y))" @key="(x, y)" IsDark="isDark" IsSelected="isSelected">
+                @if(piece!= null)
+                {
+                    <span class="piece">@piece?.Symbol</span>
+                }
+
+            </ChessSquare>                         
+        }
+    }
+</div>
+
+<div class="piece-info">
+    @if (selectedPiece != null)
+    {
+        <div><strong>Selected:</strong> @selectedPiece.Name (@selectedPiece.Symbol) - @selectedPiece.Color</div>
+        <div>Position: (@selectedPosition.x, @selectedPosition.y)</div>
+    }
+    else
+    {
+        <div>No piece selected</div>
+    }
+</div>
+
+<style>
+    .board {
+        display: grid;
+        grid-template-columns: repeat(8, 80px);
+        width: 640px;
+        border: 2px solid #333;
+        cursor: pointer;
+    }
+    .piece {
+        font-size: 45px;
+    }
+    .piece-info{
+        margin-top: 12px;
+        font-size: 16px;
+    }
+</style>
+@code {
+    public class ChessPiece
+    {
+        public required string Name { get; set; }
+        public required string Symbol { get; set; } // Stores Unicode like "\u265E"
+        public required string Color { get; set; }       
+    }
+
+    private Dictionary<(int x, int y), ChessPiece> board = new();
+
+    private ChessPiece? selectedPiece;
+    private (int x, int y) selectedPosition;
+
+    protected override void OnInitialized()
+    {
+        board[(0, 0)] = new ChessPiece
+        {
+            Name = "Rook",
+            Symbol =  "♖",
+            Color = "White"
+        };
+        board[(0, 1)] = new ChessPiece
+        {
+            Name = "Knight",
+            Symbol = "♘",
+            Color = "White"
+        };
+        board[(0, 2)] = new ChessPiece
+        {
+            Name = "Bishop",
+            Symbol = "♗",
+            Color = "White"
+        };
+        board[(0, 3)] = new ChessPiece
+        {
+            Name = "Queen",
+            Symbol = "♕",
+            Color = "White"
+        };
+        board[(0, 4)] = new ChessPiece
+        {
+            Name = "King",
+            Symbol = "♔",
+            Color = "White"
+        };
+        board[(0, 5)] = new ChessPiece
+        {
+            Name = "Bishop",
+            Symbol = "♗",
+            Color = "White"
+        };
+        board[(0, 6)] = new ChessPiece
+        {
+            Name = "Knight",
+            Symbol = "♘",
+            Color = "White"
+        };
+        board[(0, 7)] = new ChessPiece
+        {
+            Name = "Rook",
+            Symbol = "♖",
+            Color = "White"
+        };
+        board[(1, 0)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♙",
+            Color = "White"
+        };
+        board[(1, 1)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♙",
+            Color = "White"
+        };
+        board[(1, 2)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♙",
+            Color = "White"
+        };
+        board[(1, 3)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♙",
+            Color = "White"
+        };
+        board[(1, 4)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♙",
+            Color = "White"
+        };
+        board[(1, 5)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♙",
+            Color = "White"
+        };
+        board[(1, 6)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♙",
+            Color = "White"
+        };
+        board[(1, 7)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♙",
+            Color = "White"
+        };
+        board[(7, 0)] = new ChessPiece
+        {
+            Name = "Rook",
+            Symbol = "♜",
+            Color = "Black"
+        };
+        board[(7, 1)] = new ChessPiece
+        {
+            Name = "Knight",
+            Symbol = "♞",
+            Color = "Black"
+        };
+        board[(7, 2)] = new ChessPiece
+        {
+            Name = "Bishop",
+            Symbol = "♝",
+            Color = "Black"
+        };
+        board[(7, 3)] = new ChessPiece
+        {
+            Name = "Queen",
+            Symbol = "♛",
+            Color = "Black"
+        };
+        board[(7, 4)] = new ChessPiece
+        {
+            Name = "King",
+            Symbol = "♚",
+            Color = "Black"
+        };
+        board[(7, 5)] = new ChessPiece
+        {
+            Name = "Bishop",
+            Symbol = "♝",
+            Color = "Black"
+        };
+        board[(7, 6)] = new ChessPiece
+        {
+            Name = "Knight",
+            Symbol = "♞",
+            Color = "Black"
+        };
+        board[(7, 7)] = new ChessPiece
+        {
+            Name = "Rook",
+            Symbol = "♜",
+            Color = "Black"
+        };
+        board[(6, 0)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♟",
+            Color = "Black"
+        };
+        board[(6, 1)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♟",
+            Color = "Black"
+        };
+        board[(6, 2)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♟",
+            Color = "Black"
+        };
+        board[(6, 3)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♟",
+            Color = "Black"
+        };
+        board[(6, 4)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♟",
+            Color = "Black"
+        };
+        board[(6, 5)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♟",
+            Color = "Black"
+        };
+        board[(6, 6)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♟",
+            Color = "Black"
+        };
+        board[(6, 7)] = new ChessPiece
+        {
+            Name = "Pawn",
+            Symbol = "♟",
+            Color = "Black"
+        };
+    }
+    private void GetPiece(MouseEventArgs e, int x, int y)
+    {
+        selectedPosition = (x, y);
+        board.TryGetValue((x, y), out selectedPiece);
+        Console.WriteLine($"{selectedPosition.x} {selectedPosition.y}");
+        StateHasChanged();
+    }   
+
+}
+

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="BlazorChessApp1/BlazorChessApp1.Client/BlazorChessApp1.Client.csproj" />
+  <Project Path="BlazorChessApp1/BlazorChessApp1/BlazorChessApp1.csproj" />
+</Solution>
