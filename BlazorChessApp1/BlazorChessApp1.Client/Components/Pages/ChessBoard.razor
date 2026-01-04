@@ -286,10 +286,10 @@
         else
         {
             secondSelection = ((x, y), piece); //stores the second selected square coordinates and piece info
-            
+
             if (firstSelection != null && secondSelection != null)
             {
-                if (secondSelection.Value.piece == null) //if no piece is occupying the target square
+                if (IsValidMove()) 
                 {
                     board[secondSelection.Value.pos] = new ChessPiece //update target square with piece info
                         {
@@ -304,9 +304,101 @@
             }
         }
         // Clear after move
-            
-            secondSelection = null;
-                        
+
+        secondSelection = null;
+
+    }
+
+    private bool IsValidMove()
+    {
+        string piece = firstSelection.Value.piece.Name;
+        int startX = firstSelection.Value.pos.x;
+        int endX = secondSelection.Value.pos.x;
+        int startY = firstSelection.Value.pos.y;
+        int endY = secondSelection.Value.pos.y;
+
+        switch (piece)
+        {
+            case "Rook":
+                if (IsCorrectDirection(piece, startX, endX, startY, endY))
+                {
+                    IEnumerable<(int x, int y)> path = GetPath(piece, startX, endX, startY, endY);
+                    foreach (var (x,y) in path)
+                    {
+                        if (board.ContainsKey((x, y)))
+                        {
+                            break;
+                        }
+                        else
+                        {
+                            return true;
+                        }
+                    }
+                }
+                else
+                {
+                    break;
+                }
+                break;
+            default:
+                return true;
+        }
+        return false;
+    }
+
+    private IEnumerable<(int x, int y)> GetPath(string piece, int startX, int endX, int startY, int endY)
+    {
+        switch (piece)
+        {
+            case "Rook":
+
+                if (startX != endX && startY == endY) //horizontal movement
+                {
+                    foreach (int x in GetNumbersBetween(startX, endX))
+                    {
+                        yield return (x, startY);
+                    }
+                }
+                else if (startX == endX && startY != endY) //vertical movement
+                {
+                    foreach (int y in GetNumbersBetween(startY, endY))
+                    {
+                        yield return (startX, y);
+                    }
+                }
+                break;
+        }
+        yield break; //if method uses yield return you must exit with yield break
+    }
+
+    private bool IsCorrectDirection(string piece, int endX, int startX, int endY, int startY)
+    {
+        switch (piece)
+        {
+            case "Rook":
+                if ((endX - startX != 0) && (endY - startY != 0)) // rook can only move horizontally or vertically
+                {
+                    return false;
+                }
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    public IEnumerable<int> GetNumbersBetween(int start, int end)
+    {
+        int step = (start < end) ? 1 : -1;
+
+        int current = start + step;
+
+        if (start == end ) yield break;
+
+        while(current != end)
+        {
+            yield return current;
+            current += step;
+        }
     }
 
 }
