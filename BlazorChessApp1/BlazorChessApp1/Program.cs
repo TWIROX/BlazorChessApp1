@@ -1,11 +1,16 @@
 using BlazorChessApp1.Client.Components.Pages;
 using BlazorChessApp1.Components;
+using BlazorChessApp1.Client.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveWebAssemblyComponents();
+
+// Register MoveCountService in the server DI so interactive components can inject it
+builder.Services.AddSingleton<MoveCountService>();
+builder.Services.AddSingleton<GameStateService>();
 
 var app = builder.Build();
 

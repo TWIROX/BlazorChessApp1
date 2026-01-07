@@ -58,8 +58,11 @@
     {
         public required string Name { get; set; }
         public required string Symbol { get; set; } // Stores Unicode like "\u265E"
-        public required string Color { get; set; }       
+        public required string Color { get; set; }
+        public int MoveCount { get; set; } = 0; // we do set the default to zero for all pieces
     }
+
+    [Inject] public MoveCountService MoveCounts { get; set; } = null!; //inject the service via DI in the component
 
     private Dictionary<(int x, int y), ChessPiece> board = new();
 
@@ -70,19 +73,26 @@
     private ((int x, int y) pos, ChessPiece? piece)? firstSelection; //non-nullable tuple
     private ((int x, int y) pos, ChessPiece? piece)? secondSelection;
 
+    // string piece = firstSelection.Value.piece.Name; //field initializers run during component construction before any users clicks and populate firstselection
+    // int startX = firstSelection.Value.pos.x; //accessing .Value on a nullable with no value throws InvalidOperationException.
+    // int endX = secondSelection.Value.pos.x;
+    // int startY = firstSelection.Value.pos.y;
+    // int endY = secondSelection.Value.pos.y;
+
+
     protected override void OnInitialized()
     {
         board[(0, 0)] = new ChessPiece
             {
                 Name = "Rook",
                 Symbol = "♖",
-                Color = "White"
+                Color = "White",                
             };
         board[(0, 1)] = new ChessPiece
             {
                 Name = "Knight",
                 Symbol = "♘",
-                Color = "White"
+                Color = "White",                
             };
         board[(0, 2)] = new ChessPiece
             {
@@ -288,20 +298,33 @@
             secondSelection = ((x, y), piece); //stores the second selected square coordinates and piece info
 
             if (firstSelection != null && secondSelection != null)
-            {
-                if (IsValidMove()) 
+            {   
+                var start = firstSelection.Value.pos;
+                var end = secondSelection.Value.pos;
+                var startPiece = firstSelection.Value.piece;
+                var endPiece = secondSelection.Value.piece;
+
+                // guard against null piece
+                if (startPiece == null) { firstSelection = null; secondSelection = null; return; }
+
+                if (IsValidMove(startPiece.Name, start, end, startPiece, endPiece )) 
                 {
-                    board[secondSelection.Value.pos] = new ChessPiece //update target square with piece info
+                    board[end] = new ChessPiece //update target square with piece info
                         {
-                            Name = firstSelection.Value.piece.Name,
-                            Symbol = firstSelection.Value.piece.Symbol,
-                            Color = firstSelection.Value.piece.Color
+                            Name = startPiece.Name,
+                            Symbol = startPiece.Symbol,
+                            Color = startPiece.Color
                         };
-                    board.Remove(firstSelection.Value.pos); //remove the piece from the start square
-                    selectedPiece = null;                  
+                    board.Remove(start); //remove the piece from the start square
+                    selectedPiece = null;
+                    MoveCounts.Increment(startPiece.Color);
                     firstSelection = null;
                 }
-            }
+                else
+                {
+                    firstSelection = null;
+                }
+            }           
         }
         // Clear after move
 
@@ -309,57 +332,84 @@
 
     }
 
-    private bool IsValidMove()
+    private bool IsValidMove(string pieceName, (int x, int y) start, (int x, int y) end, ChessPiece startPiece, ChessPiece? endPiece)
     {
-        string piece = firstSelection.Value.piece.Name;
-        int startX = firstSelection.Value.pos.x;
-        int endX = secondSelection.Value.pos.x;
-        int startY = firstSelection.Value.pos.y;
-        int endY = secondSelection.Value.pos.y;
+        var whiteCountMoves = MoveCounts.Get("White");
+        var blackCountMoves = MoveCounts.Get("Black");
 
-        switch (piece)
+        if (startPiece.Color == "Black" && blackCountMoves >= whiteCountMoves) return false; // make sure white moves first and no two moves in a row with same color
+        if (startPiece.Color == "White" && whiteCountMoves > blackCountMoves) return false;
+
+        int startX = start.x, startY = start.y, endX = end.x, endY = end.y;
+
+        switch (pieceName)
         {
             case "Rook":
-                if (IsCorrectDirection(piece, startX, endX, startY, endY))
-                {
-                    IEnumerable<(int x, int y)> path = GetPath(piece, startX, endX, startY, endY);
-                    foreach (var (x,y) in path)
-                    {
-                        if (board.ContainsKey((x, y)))
-                        {
-                            break;
-                        }
-                        else
-                        {
-                            return true;
-                        }
-                    }
-                }
-                else
-                {
-                    break;
-                }
-                break;
+                return IsCorrectDirection(pieceName, start, end)
+                        && IsPathFree(pieceName, start, end);
+
+            case "Bishop":
+                return IsCorrectDirection(pieceName, start, end)
+                        && IsPathFree(pieceName, start, end);
+
             default:
                 return true;
-        }
-        return false;
+        }        
     }
 
-    private IEnumerable<(int x, int y)> GetPath(string piece, int startX, int endX, int startY, int endY)
+    private bool IsValidCapture(string pieceName, (int x, int y) start, (int x, int y) end, ChessPiece startPiece, ChessPiece? endPiece)
     {
-        switch (piece)
+        //Cannot be in check after capture of a piece
+        //Pawn can capture either diagonally or en passant
+        //King cannot be captured
+        //Own pieces cannot be captured 
+        if (endPiece != null && startPiece.Color == endPiece.Color) return false; // you may not capture your own pieces
+        return true;
+    }
+
+    private (int x, int y) GetPositionPiece(string pieceName, string pieceColor)
+    {
+        var kvp = board.FirstOrDefault(k => k.Value.Name == pieceName && k.Value.Color == pieceColor);
+        if (kvp.Value == null)
+        {
+            throw new KeyNotFoundException($"No piece '{pieceName}' with color '{pieceColor}' found on the board.");
+        }
+        return kvp.Key;
+    }
+
+    private bool IsPathFree(string pieceName, (int x, int y) start, (int x, int y) end)
+    {
+        IEnumerable<(int x, int y)> path = GetPath(pieceName, start, end);
+        foreach (var (x, y) in path)
+        {
+            if (board.ContainsKey((x, y)))
+            {
+                return false;
+            }
+            else
+            {
+                return true;
+            }
+        }
+        // If there are no squares in the path, assume not blocked
+        return true;
+    }
+
+    private IEnumerable<(int x, int y)> GetPath(string pieceName, (int x, int y) start, (int x, int y) end)
+    {
+        int startX = start.x, startY = start.y, endX = end.x, endY = end.y;
+        switch (pieceName)
         {
             case "Rook":
 
-                if (startX != endX && startY == endY) //horizontal movement
+                if (startX != endX && startY == endY) //vertical movement
                 {
                     foreach (int x in GetNumbersBetween(startX, endX))
                     {
                         yield return (x, startY);
                     }
                 }
-                else if (startX == endX && startY != endY) //vertical movement
+                else if (startX == endX && startY != endY) //horizontal movement
                 {
                     foreach (int y in GetNumbersBetween(startY, endY))
                     {
@@ -367,16 +417,38 @@
                     }
                 }
                 break;
+
+            case "Bishop":
+
+                if (Math.Abs(endX - startX) == Math.Abs(endY - startY)) //diagonal movement
+                {
+                    foreach (int x in GetNumbersBetween(startX, endX))
+                    {   
+                        int step = (startY < endY) ? 1 : -1;
+                        int current = startY + step;
+                        yield return (x, current);
+                        current += step;
+                    }
+                }
+                break;
         }
         yield break; //if method uses yield return you must exit with yield break
     }
 
-    private bool IsCorrectDirection(string piece, int endX, int startX, int endY, int startY)
+    private bool IsCorrectDirection(string pieceName, (int x, int y) start, (int x, int y) end)
     {
-        switch (piece)
+        int startX = start.x, startY = start.y, endX = end.x, endY = end.y;
+
+        switch (pieceName)
         {
             case "Rook":
                 if ((endX - startX != 0) && (endY - startY != 0)) // rook can only move horizontally or vertically
+                {
+                    return false;
+                }
+                return true;
+            case "Bishop":
+                if (Math.Abs(endX - startX) != Math.Abs(endY - startY))
                 {
                     return false;
                 }
