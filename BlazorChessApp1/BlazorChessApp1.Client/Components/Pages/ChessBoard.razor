@@ -57,12 +57,14 @@
     public class ChessPiece
     {
         public required string Name { get; set; }
+        public string? SubName {get; set; }
         public required string Symbol { get; set; } // Stores Unicode like "\u265E"
         public required string Color { get; set; }
         public int MoveCount { get; set; } = 0; // we do set the default to zero for all pieces
     }
 
     [Inject] public MoveCountService MoveCounts { get; set; } = null!; //inject the service via DI in the component
+    [Inject] public GameStateService GameState { get; set; } = null!;
 
     private Dictionary<(int x, int y), ChessPiece> board = new();
 
@@ -86,193 +88,243 @@
             {
                 Name = "Rook",
                 Symbol = "♖",
-                Color = "White",                
+                Color = "White",
+                MoveCount = 0,
             };
         board[(0, 1)] = new ChessPiece
             {
                 Name = "Knight",
                 Symbol = "♘",
-                Color = "White",                
+                Color = "White",
+                MoveCount = 0,
             };
         board[(0, 2)] = new ChessPiece
             {
                 Name = "Bishop",
                 Symbol = "♗",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
         board[(0, 3)] = new ChessPiece
             {
                 Name = "Queen",
                 Symbol = "♕",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
         board[(0, 4)] = new ChessPiece
             {
                 Name = "King",
                 Symbol = "♔",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
         board[(0, 5)] = new ChessPiece
             {
                 Name = "Bishop",
                 Symbol = "♗",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
         board[(0, 6)] = new ChessPiece
             {
                 Name = "Knight",
                 Symbol = "♘",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
+
         board[(0, 7)] = new ChessPiece
             {
                 Name = "Rook",
                 Symbol = "♖",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
+
             };
         board[(1, 0)] = new ChessPiece
             {
                 Name = "Pawn",
+                SubName = "Pawn0",
                 Symbol = "♙",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
         board[(1, 1)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn1",
                 Symbol = "♙",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
         board[(1, 2)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn2",
                 Symbol = "♙",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
         board[(1, 3)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn3",
                 Symbol = "♙",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
         board[(1, 4)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn4",
                 Symbol = "♙",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,        
             };
         board[(1, 5)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn5",
                 Symbol = "♙",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
         board[(1, 6)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn6",
                 Symbol = "♙",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
         board[(1, 7)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn7",
                 Symbol = "♙",
-                Color = "White"
+                Color = "White",
+                MoveCount = 0,
             };
         board[(7, 0)] = new ChessPiece
             {
                 Name = "Rook",
                 Symbol = "♜",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(7, 1)] = new ChessPiece
             {
                 Name = "Knight",
                 Symbol = "♞",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(7, 2)] = new ChessPiece
             {
                 Name = "Bishop",
                 Symbol = "♝",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(7, 3)] = new ChessPiece
             {
                 Name = "Queen",
                 Symbol = "♛",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(7, 4)] = new ChessPiece
             {
                 Name = "King",
                 Symbol = "♚",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(7, 5)] = new ChessPiece
             {
                 Name = "Bishop",
                 Symbol = "♝",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(7, 6)] = new ChessPiece
             {
                 Name = "Knight",
                 Symbol = "♞",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(7, 7)] = new ChessPiece
             {
                 Name = "Rook",
                 Symbol = "♜",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(6, 0)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn0",
                 Symbol = "♟",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(6, 1)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn1",
                 Symbol = "♟",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(6, 2)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn2",
                 Symbol = "♟",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(6, 3)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn3",
                 Symbol = "♟",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(6, 4)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn4",
                 Symbol = "♟",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(6, 5)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn5",
                 Symbol = "♟",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(6, 6)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn6",
                 Symbol = "♟",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
         board[(6, 7)] = new ChessPiece
             {
                 Name = "Pawn",
+            SubName = "Pawn7",
                 Symbol = "♟",
-                Color = "Black"
+                Color = "Black",
+                MoveCount = 0,
             };
     }
 
@@ -309,15 +361,14 @@
 
                 if (IsValidMove(startPiece.Name, start, end, startPiece, endPiece )) 
                 {
-                    board[end] = new ChessPiece //update target square with piece info
-                        {
-                            Name = startPiece.Name,
-                            Symbol = startPiece.Symbol,
-                            Color = startPiece.Color
-                        };
                     board.Remove(start); //remove the piece from the start square
-                    selectedPiece = null;
-                    MoveCounts.Increment(startPiece.Color);
+                    startPiece.MoveCount++; // add +1 to moves per piece
+                    board[end] = startPiece;
+
+                    selectedPiece = null;                    
+                    MoveCounts.Increment(startPiece.Color); //increment count of moves by color
+                    GameState.SetInCheck("White", IsKingInCheck("White")); //with each valid move we check if the 
+                    GameState.SetInCheck("Black", IsKingInCheck("Black"));
                     firstSelection = null;
                 }
                 else
@@ -340,6 +391,9 @@
         if (startPiece.Color == "Black" && blackCountMoves >= whiteCountMoves) return false; // make sure white moves first and no two moves in a row with same color
         if (startPiece.Color == "White" && whiteCountMoves > blackCountMoves) return false;
 
+        //    if (startPiece.Color == "Black" && GameState.GetInCheck("Black")) return false;// you cannot move if you are in check
+        //    if (startPiece.Color == "White" && GameState.GetInCheck("White")) return false;
+
         int startX = start.x, startY = start.y, endX = end.x, endY = end.y;
 
         switch (pieceName)
@@ -351,10 +405,34 @@
             case "Bishop":
                 return IsCorrectDirection(pieceName, start, end)
                         && IsPathFree(pieceName, start, end);
-
+            case "Knight":
+                return IsCorrectDirection(pieceName, start, end);
+            case "Pawn":
+                return IsCorrectDirection(pieceName, start, end)
+                        && MoveCheck(start, end, startPiece);
+            // todo IsPathFree
+            case "Queen":
+                return IsCorrectDirection(pieceName, start, end)
+                        && IsPathFree(pieceName, start, end);
             default:
                 return true;
         }        
+    }
+
+    private bool MoveCheck((int x, int y) start, (int x, int y) end, ChessPiece startPiece)
+    {
+        if(Math.Abs(end.x - start.x) == 2)
+        {
+            return startPiece.MoveCount == 0;
+        }
+        else if (Math.Abs(end.x - start.x) > 2)
+        {
+            return false;
+        }
+        else
+        {
+            return true;
+        }
     }
 
     private bool IsValidCapture(string pieceName, (int x, int y) start, (int x, int y) end, ChessPiece startPiece, ChessPiece? endPiece)
@@ -367,9 +445,18 @@
         return true;
     }
 
+    private bool IsKingInCheck (string pieceColor)
+    {
+        var posKing = GetPositionPiece("King", pieceColor);
+        return board.Any(kvp =>
+            {
+                return IsPathFree(kvp.Value.Name, kvp.Key, posKing);
+            });
+    }
+
     private (int x, int y) GetPositionPiece(string pieceName, string pieceColor)
     {
-        var kvp = board.FirstOrDefault(k => k.Value.Name == pieceName && k.Value.Color == pieceColor);
+        var kvp = board.FirstOrDefault(k => k.Value?.Name == pieceName && k.Value?.Color == pieceColor);
         if (kvp.Value == null)
         {
             throw new KeyNotFoundException($"No piece '{pieceName}' with color '{pieceColor}' found on the board.");
@@ -385,11 +472,7 @@
             if (board.ContainsKey((x, y)))
             {
                 return false;
-            }
-            else
-            {
-                return true;
-            }
+            }            
         }
         // If there are no squares in the path, assume not blocked
         return true;
@@ -400,8 +483,21 @@
         int startX = start.x, startY = start.y, endX = end.x, endY = end.y;
         switch (pieceName)
         {
-            case "Rook":
+            case "Bishop":
+            case "Queen" when Math.Abs(endX - startX) == Math.Abs(endY - startY):
 
+                foreach (int x in GetNumbersBetween(startX, endX))
+                {
+                    int step = (startY < endY) ? 1 : -1;
+                    int current = startY + step;
+                    yield return (x, current);
+                    current += step;
+                }
+
+                break;
+
+            case "Rook":
+            case "Queen":
                 if (startX != endX && startY == endY) //vertical movement
                 {
                     foreach (int x in GetNumbersBetween(startX, endX))
@@ -418,19 +514,7 @@
                 }
                 break;
 
-            case "Bishop":
 
-                if (Math.Abs(endX - startX) == Math.Abs(endY - startY)) //diagonal movement
-                {
-                    foreach (int x in GetNumbersBetween(startX, endX))
-                    {   
-                        int step = (startY < endY) ? 1 : -1;
-                        int current = startY + step;
-                        yield return (x, current);
-                        current += step;
-                    }
-                }
-                break;
         }
         yield break; //if method uses yield return you must exit with yield break
     }
@@ -451,6 +535,20 @@
                 if (Math.Abs(endX - startX) != Math.Abs(endY - startY))
                 {
                     return false;
+                }
+                return true;
+            case "Queen":
+            case "Pawn":
+            case "King":
+                if (Math.Abs(endX - startX) > 0 && Math.Abs(endY - startY) > 0 && Math.Abs(endY - startY) != Math.Abs(endX - startX))
+                {
+                    return false;
+                }
+                return true;           
+            case "Knight":
+                if (Math.Abs(endX - startX) == 0 || Math.Abs(endY - startY) == 0 || Math.Abs(endY - startY) == Math.Abs(endX - startX) || Math.Abs(endX - startX) > 2 || Math.Abs(endY - startY) > 2)
+                {
+                    return false; 
                 }
                 return true;
             default:
