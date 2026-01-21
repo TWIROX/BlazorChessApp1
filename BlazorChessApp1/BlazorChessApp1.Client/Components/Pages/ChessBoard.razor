@@ -13,7 +13,10 @@
             var y = col;
             board.TryGetValue((x, y), out var piece);
             var isSelected = selectedPiece != null && selectedPosition == (x, y);
-            <ChessSquare OnClickCallback="@(e => MovePiece(e, x, y, piece))" @key="(x, y)" IsDark="isDark" IsSelected="isSelected">
+            var isInvalid = invalidSquare.HasValue && invalidSquare.Value == (x, y);
+            
+            // Placeholder for invalid move logic
+            <ChessSquare OnClickCallback="@(e => MovePiece(e, x, y, piece))" @key="(x, y)" IsDark="isDark" IsSelected="isSelected" IsInvalid="isInvalid">
                 @if(piece!= null)
                 {
                     <span class="piece">@piece?.Symbol</span>
@@ -34,6 +37,21 @@
     {
         <div>No piece selected</div>
     }
+</div>
+
+<div class="check-status">
+    <div>
+        @if (GameState.GetInCheck("White"))
+        {
+            <strong>White King is in Check!</strong>
+        }
+    </div>
+    <div>
+        @if (GameState.GetInCheck("Black"))
+        {
+            <strong>Black King is in Check!</strong>
+        }
+    </div>
 </div>
 
 <style>
@@ -69,7 +87,8 @@
     private Dictionary<(int x, int y), ChessPiece> board = new();
 
     private ChessPiece? selectedPiece;
-    private (int x, int y) selectedPosition;   
+    private (int x, int y) selectedPosition;
+    private (int x, int y)? invalidSquare;
 
     // Persist selection between clicks
     private ((int x, int y) pos, ChessPiece? piece)? firstSelection; //non-nullable tuple
@@ -373,7 +392,11 @@
                 }
                 else
                 {
+                    invalidSquare = secondSelection.Value.pos;
+
                     firstSelection = null;
+                    _ = ClearInvalidAfterDelay(800);
+                    selectedPiece = null;
                 }
             }           
         }
@@ -381,6 +404,21 @@
 
         secondSelection = null;
 
+    }
+
+    private async Task ClearInvalidAfterDelay(int milliseconds = 700)
+    {
+        try
+        {
+            await Task.Delay(milliseconds).ConfigureAwait(false);
+            invalidSquare = null;
+            // ensure render happens on the renderer thread
+            await InvokeAsync(StateHasChanged);
+        }
+        catch
+        {
+            // component might be disposed while waiting - ignore
+        }
     }
 
     private bool IsValidMove(string pieceName, (int x, int y) start, (int x, int y) end, ChessPiece startPiece, ChessPiece? endPiece)
@@ -391,8 +429,30 @@
         if (startPiece.Color == "Black" && blackCountMoves >= whiteCountMoves) return false; // make sure white moves first and no two moves in a row with same color
         if (startPiece.Color == "White" && whiteCountMoves > blackCountMoves) return false;
 
-        //    if (startPiece.Color == "Black" && GameState.GetInCheck("Black")) return false;// you cannot move if you are in check
-        //    if (startPiece.Color == "White" && GameState.GetInCheck("White")) return false;
+        board.Remove(start);
+        board[end] = startPiece; //temporarily make the move to test for check
+        GameState.SetInCheck("White", IsKingInCheck("White")); //with each valid move we check if the
+        GameState.SetInCheck("Black", IsKingInCheck("Black"));
+
+        if (startPiece.Color == "Black" && GameState.GetInCheck("Black"))
+        {
+            board[start] = startPiece;
+            if (endPiece != null) board[end] = endPiece;
+            else board.Remove(end);
+            return false;
+        }
+        // you cannot move if you are in check
+        if (startPiece.Color == "White" && GameState.GetInCheck("White"))
+        {
+            board[start] = startPiece;
+            if (endPiece != null) board[end] = endPiece;
+            else board.Remove(end);
+            return false;
+
+        }
+        board[start] = startPiece;
+        if (endPiece != null) board[end] = endPiece;
+        else board.Remove(end);
 
         int startX = start.x, startY = start.y, endX = end.x, endY = end.y;
 
@@ -400,25 +460,30 @@
         {
             case "Rook":
                 return IsCorrectDirection(pieceName, start, end)
-                        && IsPathFree(pieceName, start, end);
+                        && IsPathFree(pieceName, start, end)
+                        && IsValidCapture(pieceName, start, end, startPiece, endPiece);
 
             case "Bishop":
                 return IsCorrectDirection(pieceName, start, end)
-                        && IsPathFree(pieceName, start, end);
+                        && IsPathFree(pieceName, start, end)
+                        && IsValidCapture(pieceName, start, end, startPiece, endPiece);
             case "Knight":
-                return IsCorrectDirection(pieceName, start, end);
+                return IsCorrectDirection(pieceName, start, end)
+                       && IsValidCapture(pieceName, start, end, startPiece, endPiece);
             case "Pawn":
                 return IsCorrectDirection(pieceName, start, end)
-                        && MoveCheck(start, end, startPiece);
+                        && MoveCheck(start, end, startPiece)
+                        && IsValidCapture(pieceName, start, end, startPiece, endPiece);
             // todo IsPathFree
             case "Queen":
                 return IsCorrectDirection(pieceName, start, end)
-                        && IsPathFree(pieceName, start, end);
+                        && IsPathFree(pieceName, start, end)
+                        && IsValidCapture(pieceName, start, end, startPiece, endPiece);
             default:
                 return true;
         }        
     }
-
+    // pawn square movement check
     private bool MoveCheck((int x, int y) start, (int x, int y) end, ChessPiece startPiece)
     {
         if(Math.Abs(end.x - start.x) == 2)
@@ -436,22 +501,90 @@
     }
 
     private bool IsValidCapture(string pieceName, (int x, int y) start, (int x, int y) end, ChessPiece startPiece, ChessPiece? endPiece)
-    {
-        //Cannot be in check after capture of a piece
-        //Pawn can capture either diagonally or en passant
-        //King cannot be captured
-        //Own pieces cannot be captured 
-        if (endPiece != null && startPiece.Color == endPiece.Color) return false; // you may not capture your own pieces
+    {// to do en passant for pawn 
+        
+                     
+        if (endPiece != null)
+        {
+            if (startPiece.Color == endPiece.Color)
+            {
+                return false;
+            }
+            else if (endPiece?.Name == "King") 
+            {
+                return false;
+            }
+            else if (startPiece.Name == "Pawn")
+            {
+                if (start.x == end.x) //pawn cannot capture moving straight
+                {
+                    return false;
+                }
+                else if (Math.Abs(start.y - end.y) != 1) //pawn can only capture one square diagonally
+                {
+                    return false;
+                }
+            }
+            else
+            {   // Ghost move to test for check after capture
+                board.Remove(start);
+                board[end] = startPiece;
+                // check if king is in check after capture
+                if (IsKingInCheck(startPiece.Color) == false)
+                {   
+                    //undo ghost move
+                    board[start] = startPiece;
+                    board[end] = endPiece;
+                    return true;
+                }
+                else
+                {   //undo ghost move
+                    board[start] = startPiece;
+                    board[end] = endPiece;
+                    return false;
+                }
+            }
+        }        
+        
         return true;
     }
 
     private bool IsKingInCheck (string pieceColor)
-    {
+    {           
         var posKing = GetPositionPiece("King", pieceColor);
+        var opponentColor = pieceColor == "White" ? "Black" : "White";
+
         return board.Any(kvp =>
+        {
+            var attackerPos = kvp.Key;
+            var attackerPiece = kvp.Value;
+            if (attackerPiece == null) return false;
+            if (attackerPiece.Color != opponentColor) return false;
+
+            var name = attackerPiece.Name;
+
+            switch (name)
             {
-                return IsPathFree(kvp.Value.Name, kvp.Key, posKing);
-            });
+                case "Rook":
+                case "Bishop":
+                case "Queen":
+                    return IsCorrectDirection(name, attackerPos, posKing)
+                           && IsPathFree(name, attackerPos, posKing);
+                case "Knight":
+                    return IsCorrectDirection(name, attackerPos, posKing);
+                case "Pawn":
+                    // Pawns can attack diagonally
+                    int direction = opponentColor == "White" ? 1 : -1;
+                    if (posKing.x - attackerPos.x == direction && Math.Abs(posKing.y - attackerPos.y) == 1)
+                    {
+                        return true;
+                    }
+                    return false;
+                default:
+                    return false;
+            }
+        }            
+        );       
     }
 
     private (int x, int y) GetPositionPiece(string pieceName, string pieceColor)
@@ -485,15 +618,19 @@
         {
             case "Bishop":
             case "Queen" when Math.Abs(endX - startX) == Math.Abs(endY - startY):
-
-                foreach (int x in GetNumbersBetween(startX, endX))
                 {
-                    int step = (startY < endY) ? 1 : -1;
-                    int current = startY + step;
-                    yield return (x, current);
-                    current += step;
-                }
+                    int stepY = (startY < endY) ? 1 : -1;
+                    int stepX = (startX < endX) ? 1 : -1;
 
+                    int currentX = startX + stepX;
+                    int currentY = startY + stepY;
+                    while (currentX != endX && currentY != endY)
+                    {
+                        yield return (currentX, currentY);
+                        currentX += stepX;
+                        currentY += stepY;
+                    }                 
+                }
                 break;
 
             case "Rook":
@@ -537,14 +674,19 @@
                     return false;
                 }
                 return true;
-            case "Queen":
-            case "Pawn":
+            case "Queen":            
             case "King":
-                if (Math.Abs(endX - startX) > 0 && Math.Abs(endY - startY) > 0 && Math.Abs(endY - startY) != Math.Abs(endX - startX))
+                if (Math.Abs(endX - startX) > 0 && Math.Abs(endY - startY) > 0 && (Math.Abs(endY - startY) != Math.Abs(endX - startX)))
                 {
                     return false;
                 }
-                return true;           
+                return true; 
+            case "Pawn":
+                if (startY != endY && secondSelection.Value.piece == null) //pawn cannot move diagonally unless capturing
+                {
+                    return false;
+                }
+                return true; 
             case "Knight":
                 if (Math.Abs(endX - startX) == 0 || Math.Abs(endY - startY) == 0 || Math.Abs(endY - startY) == Math.Abs(endX - startX) || Math.Abs(endX - startX) > 2 || Math.Abs(endY - startY) > 2)
                 {
