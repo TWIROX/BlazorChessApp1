@@ -377,18 +377,18 @@
 
                 // guard against null piece
                 if (startPiece == null) { firstSelection = null; secondSelection = null; return; }
+                var opponentColor = startPiece.Color == "White" ? "Black" : "White";
 
                 if (IsValidMove(startPiece.Name, start, end, startPiece, endPiece )) 
                 {
-                    board.Remove(start); //remove the piece from the start square
-                    startPiece.MoveCount++; // add +1 to moves per piece
-                    board[end] = startPiece;
-
+                    MakeMove(start, end, startPiece);
                     selectedPiece = null;                    
                     MoveCounts.Increment(startPiece.Color); //increment count of moves by color
                     GameState.SetInCheck("White", IsKingInCheck("White")); //with each valid move we check if the 
                     GameState.SetInCheck("Black", IsKingInCheck("Black"));
                     firstSelection = null;
+                    var opponentKingPos = GetPositionPiece("King", opponentColor);
+                    // if ()
                 }
                 else
                 {
@@ -429,30 +429,24 @@
         if (startPiece.Color == "Black" && blackCountMoves >= whiteCountMoves) return false; // make sure white moves first and no two moves in a row with same color
         if (startPiece.Color == "White" && whiteCountMoves > blackCountMoves) return false;
 
-        board.Remove(start);
-        board[end] = startPiece; //temporarily make the move to test for check
+        MakeGhostMove(start, end, startPiece);
         GameState.SetInCheck("White", IsKingInCheck("White")); //with each valid move we check if the
         GameState.SetInCheck("Black", IsKingInCheck("Black"));
 
+        // you cannot move if you are in check
         if (startPiece.Color == "Black" && GameState.GetInCheck("Black"))
         {
-            board[start] = startPiece;
-            if (endPiece != null) board[end] = endPiece;
-            else board.Remove(end);
+            UndoGhostMove(start, end, startPiece, endPiece);
             return false;
         }
-        // you cannot move if you are in check
+
         if (startPiece.Color == "White" && GameState.GetInCheck("White"))
         {
-            board[start] = startPiece;
-            if (endPiece != null) board[end] = endPiece;
-            else board.Remove(end);
+            UndoGhostMove(start, end, startPiece, endPiece);
             return false;
 
         }
-        board[start] = startPiece;
-        if (endPiece != null) board[end] = endPiece;
-        else board.Remove(end);
+        UndoGhostMove(start, end, startPiece, endPiece);
 
         int startX = start.x, startY = start.y, endX = end.x, endY = end.y;
 
@@ -472,11 +466,16 @@
                        && IsValidCapture(pieceName, start, end, startPiece, endPiece);
             case "Pawn":
                 return IsCorrectDirection(pieceName, start, end)
-                        && MoveCheck(start, end, startPiece)
+                        && MoveCheckPawn(start, end, startPiece)
                         && IsValidCapture(pieceName, start, end, startPiece, endPiece);
             // todo IsPathFree
             case "Queen":
                 return IsCorrectDirection(pieceName, start, end)
+                        && IsPathFree(pieceName, start, end)
+                        && IsValidCapture(pieceName, start, end, startPiece, endPiece);
+            case "King":
+                return IsCorrectDirection(pieceName, start, end)
+                        && MoveCheckKing(start, end, startPiece)
                         && IsPathFree(pieceName, start, end)
                         && IsValidCapture(pieceName, start, end, startPiece, endPiece);
             default:
@@ -484,7 +483,7 @@
         }        
     }
     // pawn square movement check
-    private bool MoveCheck((int x, int y) start, (int x, int y) end, ChessPiece startPiece)
+    private bool MoveCheckPawn((int x, int y) start, (int x, int y) end, ChessPiece startPiece)
     {
         if(Math.Abs(end.x - start.x) == 2)
         {
@@ -500,10 +499,19 @@
         }
     }
 
+    private bool MoveCheckKing((int x, int y) start, (int x, int y) end, ChessPiece startPiece)
+    {
+        if (Math.Abs(end.x - start.x) > 1 || Math.Abs(end.y - start.y) > 1)
+        {
+            return false;
+        }
+        return true;
+    }
+
     private bool IsValidCapture(string pieceName, (int x, int y) start, (int x, int y) end, ChessPiece startPiece, ChessPiece? endPiece)
     {// to do en passant for pawn 
-        
-                     
+
+
         if (endPiece != null)
         {
             if (startPiece.Color == endPiece.Color)
@@ -527,65 +535,74 @@
             }
             else
             {   // Ghost move to test for check after capture
-                board.Remove(start);
-                board[end] = startPiece;
+                MakeGhostMove(start, end, startPiece);
                 // check if king is in check after capture
-                if (IsKingInCheck(startPiece.Color) == false)
+                if (GameState.GetInCheck(startPiece.Color) == false)
                 {   
                     //undo ghost move
-                    board[start] = startPiece;
-                    board[end] = endPiece;
+                    UndoGhostMove(start, end, startPiece, endPiece);
                     return true;
                 }
                 else
                 {   //undo ghost move
-                    board[start] = startPiece;
-                    board[end] = endPiece;
+                    UndoGhostMove(start, end, startPiece, endPiece);
                     return false;
                 }
             }
         }        
-        
+
         return true;
     }
 
-    private bool IsKingInCheck (string pieceColor)
+    private (bool success,List<((int x, int y) pos, string attacker)> attackers) IsKingInCheck (string pieceColor)
     {           
         var posKing = GetPositionPiece("King", pieceColor);
         var opponentColor = pieceColor == "White" ? "Black" : "White";
+        var attackers = new List<((int x, int y) pos, string attacker)>();
 
-        return board.Any(kvp =>
+        foreach (var kvp in board)
         {
             var attackerPos = kvp.Key;
             var attackerPiece = kvp.Value;
-            if (attackerPiece == null) return false;
-            if (attackerPiece.Color != opponentColor) return false;
+            if (attackerPiece == null) continue;
+            if (attackerPiece.Color != opponentColor) continue;
 
             var name = attackerPiece.Name;
-
+            bool threatens; 
             switch (name)
             {
                 case "Rook":
                 case "Bishop":
                 case "Queen":
-                    return IsCorrectDirection(name, attackerPos, posKing)
-                           && IsPathFree(name, attackerPos, posKing);
+                    threatens = IsCorrectDirection(name, attackerPos, posKing)
+                            && IsPathFree(name, attackerPos, posKing);
+                    break;
                 case "Knight":
-                    return IsCorrectDirection(name, attackerPos, posKing);
+                    threatens = IsCorrectDirection(name, attackerPos, posKing);
+                    break;
                 case "Pawn":
                     // Pawns can attack diagonally
                     int direction = opponentColor == "White" ? 1 : -1;
-                    if (posKing.x - attackerPos.x == direction && Math.Abs(posKing.y - attackerPos.y) == 1)
-                    {
-                        return true;
-                    }
-                    return false;
+                    threatens = posKing.x - attackerPos.x == direction && Math.Abs(posKing.y - attackerPos.y) == 1;
+                    break;                    
                 default:
-                    return false;
+                    threatens = false;
+                    break;
+            }
+            if (threatens)
+            {
+                attackers.Add((attackerPos, name));
             }
         }            
-        );       
+        return (attackers.Count > 0, attackers);
     }
+
+    private bool IsKingCheckMate(string pieceColor)
+    {
+        // To be implemented: Checkmate detection logic
+        return false;
+    }
+    
 
     private (int x, int y) GetPositionPiece(string pieceName, string pieceColor)
     {
@@ -711,6 +728,26 @@
             yield return current;
             current += step;
         }
+    }
+
+    public void MakeGhostMove((int x, int y) start, (int x, int y) end, ChessPiece startPiece)
+    {
+        board.Remove(start);
+        board[end] = startPiece;
+    }
+
+    public void UndoGhostMove((int x, int y) start, (int x, int y) end, ChessPiece startPiece, ChessPiece? endPiece)
+    {
+        board[start] = startPiece;
+        if (endPiece != null) board[end] = endPiece;
+        else board.Remove(end);
+    }
+
+    public void MakeMove((int x, int y) start, (int x, int y) end, ChessPiece startPiece)
+    {
+        board.Remove(start);
+        startPiece.MoveCount++;
+        board[end] = startPiece;
     }
 
 }
